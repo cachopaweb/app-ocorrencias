@@ -27,6 +27,7 @@ const Calendario = lazy(() => import('../componentes/Calendario'));
 const Ncm = lazy(() => import('../pages/Ncm'));
 const GeraRecibos = lazy(() => import('../pages/Recibos'));
 const ClientesReceber = lazy(() => import('../pages/ClientesReceber'));
+const EntregaBoletos = lazy(() => import('../pages/EntregaBoletos'));
 
 const PageLoader = () => (
   <div className="w-full flex items-center justify-center py-20 text-slate-400 dark:text-slate-500 font-mono text-xs gap-2">
@@ -116,6 +117,7 @@ function Routes() {
                     <Route path="/Ncm" component={Ncm} />
                     <Route path="/recibos" component={GeraRecibos} />
                     <Route path="/clientesReceber" component={ClientesReceber} />
+                    <Route path="/entregaBoletos" component={EntregaBoletos} />
                     <Route path="*" component={() => <h1 className="p-8 text-center text-slate-500 font-mono text-sm">Página não encontrada</h1>} />
                   </Switch>
                     </Suspense>

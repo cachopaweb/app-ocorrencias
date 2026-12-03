@@ -25,7 +25,8 @@ import {
   ChevronRight,
   PanelLeftClose,
   PanelLeftOpen,
-  LayoutDashboard
+  LayoutDashboard,
+  Send
 } from 'lucide-react';
 import { useUsuario } from '../../context/UsuarioContext';
 import useContrassenhaVencer from '../../Hooks/useContrassenha';
@@ -61,6 +62,7 @@ const navGroups = [
     items: [
       { name: 'Clientes', path: '/clientes', icon: Users },
       { name: 'A Receber', path: '/clientesReceber', icon: CircleDollarSign },
+      { name: 'Entrega de Boletos', path: '/entregaBoletos', icon: Send },
       { name: 'Recibos', path: '/recibos', icon: Receipt },
       { name: 'Licenças', path: '/licencas', icon: KeyRound },
     ]
@@ -94,6 +96,7 @@ const getPageTitle = (pathname) => {
     '/clientes': 'Gestão de Clientes',
     '/clientesSemOcorrencias': 'Clientes Sem Ocorrências',
     '/clientesReceber': 'Clientes a Receber',
+    '/entregaBoletos': 'Entrega de Boletos',
     '/contaReceber': 'Contas a Receber',
     '/recibos': 'Emissão de Recibos',
     '/licencas': 'Gestão de Licenças e Contrassenhas',
