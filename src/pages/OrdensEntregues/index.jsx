@@ -1,16 +1,19 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { 
   CheckCircle2, 
   Calendar, 
   Eye, 
   User, 
-  ListFilter,
-  CheckCheck
+  CheckCheck,
+  Search,
+  ChevronLeft,
+  ChevronRight
 } from 'lucide-react';
 
 import api from '../../services/api';
 import Button from '../../componentes/Button';
 import Badge from '../../componentes/Badge';
+import { Input } from '../../componentes/Input';
 import Modal from '../../componentes/Modal';
 import OrdemDetalhe from '../OrdemDetalhe';
 import DetalhesCliente from '../../componentes/DetalhesCliente';
@@ -22,11 +25,18 @@ function OrdensEntregues() {
     const [modalClienteAtivo, setModalClienteAtivo] = useState(false);
     const [contratoSelecionado, setContratoSelecionado] = useState(0);
     const [clienteSelecionado, setClienteSelecionado] = useState({});
-    const [quantidade, setQuantidade] = useState(5);
+    const [busca, setBusca] = useState('');
+    const [filtroDias, setFiltroDias] = useState(null);
+    const [dataInicio, setDataInicio] = useState('');
+    const [dataFinal, setDataFinal] = useState('');
+    const [paginaAtual, setPaginaAtual] = useState(1);
+    const [itensPorPagina, setItensPorPagina] = useState(15);
+
+    const LIMITE_BUSCA_API = 200;
 
     async function CarregaDadosOrdens() {
         try {
-            let response = await api.get(`/Ordens/entregues/${quantidade}`);
+            let response = await api.get(`/Ordens/entregues/${LIMITE_BUSCA_API}`);
             SetOrdens(response.data || []);
         } catch (error) {
             console.error("Erro ao carregar ordens entregues:", error);
@@ -39,7 +49,7 @@ function OrdensEntregues() {
         CarregaDadosOrdens();
         setModalDetalheOrdemAtivo(false);
         setModalClienteAtivo(false);
-    }, [quantidade]);
+    }, []);
 
     useEffect(() => {
         if (contratoSelecionado > 0) {
@@ -64,9 +74,67 @@ function OrdensEntregues() {
         }
     };
 
-    const handleQuantidade = (qtd) => {
-        setQuantidade(qtd);
+    const handleFiltroDias = (dias) => {
+        setFiltroDias(dias);
+        setDataInicio('');
+        setDataFinal('');
+        setPaginaAtual(1);
     };
+
+    const handleDataInicio = (valor) => {
+        setDataInicio(valor);
+        setFiltroDias('custom');
+        setPaginaAtual(1);
+    };
+
+    const handleDataFinal = (valor) => {
+        setDataFinal(valor);
+        setFiltroDias('custom');
+        setPaginaAtual(1);
+    };
+
+    const ordensFiltradas = useMemo(() => {
+        const termo = busca.trim().toLowerCase();
+        let dataLimite = null;
+        if (typeof filtroDias === 'number') {
+            dataLimite = new Date();
+            dataLimite.setHours(0, 0, 0, 0);
+            if (filtroDias > 0) {
+                dataLimite.setDate(dataLimite.getDate() - filtroDias);
+            }
+        }
+
+        const inicioCustom = dataInicio ? new Date(`${dataInicio}T00:00:00`) : null;
+        const finalCustom = dataFinal ? new Date(`${dataFinal}T23:59:59`) : null;
+
+        return ordens.filter((ordem) => {
+            if (termo) {
+                const nomeMatch = (ordem.cli_nome || '').toLowerCase().includes(termo);
+                const codigoMatch = String(ordem.ord_codigo || '').toLowerCase().includes(termo);
+                if (!nomeMatch && !codigoMatch) return false;
+            }
+            if (dataLimite) {
+                if (!ordem.novo_prazoe) return false;
+                const dataEntrega = new Date(ordem.novo_prazoe);
+                if (Number.isNaN(dataEntrega.getTime()) || dataEntrega < dataLimite) return false;
+            }
+            if (inicioCustom || finalCustom) {
+                if (!ordem.novo_prazoe) return false;
+                const dataEntrega = new Date(ordem.novo_prazoe);
+                if (Number.isNaN(dataEntrega.getTime())) return false;
+                if (inicioCustom && dataEntrega < inicioCustom) return false;
+                if (finalCustom && dataEntrega > finalCustom) return false;
+            }
+            return true;
+        });
+    }, [ordens, busca, filtroDias, dataInicio, dataFinal]);
+
+    const totalPaginas = Math.max(1, Math.ceil(ordensFiltradas.length / itensPorPagina));
+    const paginaSegura = Math.min(paginaAtual, totalPaginas);
+    const ordensPaginadas = useMemo(() => {
+        const inicio = (paginaSegura - 1) * itensPorPagina;
+        return ordensFiltradas.slice(inicio, inicio + itensPorPagina);
+    }, [ordensFiltradas, paginaSegura, itensPorPagina]);
 
     return (
         <div className="flex flex-col min-h-full gap-6 w-full max-w-7xl mx-auto p-4 sm:p-6 pb-12 transition-colors">
@@ -93,29 +161,71 @@ function OrdensEntregues() {
                 </div>
             </div>
 
-            {/* Seletor de Paginação / Quantidade */}
-            <div className="flex flex-wrap items-center justify-between gap-4 bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs">
-                <div className="flex items-center gap-3">
-                    <div className="flex items-center gap-2 text-slate-500 dark:text-slate-400">
-                        <ListFilter className="w-4 h-4" />
-                        <span className="text-sm font-semibold text-slate-700 dark:text-slate-300">Exibir quantidade:</span>
+            {/* Barra de Filtros */}
+            <div className="flex flex-col gap-3 bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div className="relative flex-1 min-w-[220px] max-w-sm">
+                        <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" />
+                        <Input
+                            type="text"
+                            placeholder="Buscar por cliente ou #OS..."
+                            value={busca}
+                            onChange={(e) => {
+                                setBusca(e.target.value);
+                                setPaginaAtual(1);
+                            }}
+                            className="pl-9 h-8 text-xs"
+                        />
                     </div>
-                    <div className="flex flex-wrap items-center gap-1.5">
-                        {[5, 10, 20, 30, 40, 50].map((qtd) => (
-                            <Button
-                                key={qtd}
-                                size="sm"
-                                variant={quantidade === qtd ? "indigo" : "outline"}
-                                onClick={() => handleQuantidade(qtd)}
-                                className="min-w-[40px] text-xs font-semibold"
-                            >
-                                {qtd}
-                            </Button>
-                        ))}
+
+                    <div className="text-xs text-slate-500 dark:text-slate-400">
+                        Exibindo <span className="font-semibold text-slate-800 dark:text-slate-200">{ordensFiltradas.length}</span> de <span className="font-semibold text-slate-800 dark:text-slate-200">{ordens.length}</span> registros
                     </div>
                 </div>
-                <div className="text-xs text-slate-500 dark:text-slate-400">
-                    Carregando até <span className="font-semibold text-slate-800 dark:text-slate-200">{quantidade}</span> registros
+
+                <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-slate-100 dark:border-slate-800">
+                    <div className="flex flex-wrap items-center gap-2">
+                        <div className="flex items-center gap-1.5 text-slate-500 dark:text-slate-400">
+                            <Calendar className="w-4 h-4" />
+                            <span className="text-xs font-semibold text-slate-700 dark:text-slate-300">Período:</span>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                            {[
+                                { label: 'Todos', value: null },
+                                { label: 'Hoje', value: 0 },
+                                { label: '7 dias', value: 7 },
+                                { label: '30 dias', value: 30 },
+                                { label: '90 dias', value: 90 },
+                            ].map((opt) => (
+                                <Button
+                                    key={opt.label}
+                                    size="sm"
+                                    variant={filtroDias === opt.value ? "indigo" : "outline"}
+                                    onClick={() => handleFiltroDias(opt.value)}
+                                    className="text-xs font-semibold"
+                                >
+                                    {opt.label}
+                                </Button>
+                            ))}
+                        </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-xs font-semibold text-slate-600 dark:text-slate-400">De:</span>
+                        <input
+                            type="date"
+                            value={dataInicio}
+                            onChange={(e) => handleDataInicio(e.target.value)}
+                            className="h-8 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-2.5 text-xs text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                        />
+                        <span className="text-xs font-semibold text-slate-600 dark:text-slate-400">Até:</span>
+                        <input
+                            type="date"
+                            value={dataFinal}
+                            onChange={(e) => handleDataFinal(e.target.value)}
+                            className="h-8 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-2.5 text-xs text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                        />
+                    </div>
                 </div>
             </div>
 
@@ -138,8 +248,8 @@ function OrdensEntregues() {
                             </tr>
                         </thead>
                         <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60">
-                            {ordens.length > 0 ? (
-                                ordens.map((ordem, index) => (
+                            {ordensPaginadas.length > 0 ? (
+                                ordensPaginadas.map((ordem, index) => (
                                     <tr
                                         key={ordem.ord_codigo || index}
                                         className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors text-slate-800 dark:text-slate-200"
@@ -205,6 +315,50 @@ function OrdensEntregues() {
                         </tbody>
                     </table>
                 </div>
+
+                {/* Paginação */}
+                {ordensFiltradas.length > 0 && (
+                    <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 border-t border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/30">
+                        <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
+                            <span>Itens por página:</span>
+                            <select
+                                value={itensPorPagina}
+                                onChange={(e) => {
+                                    setItensPorPagina(Number(e.target.value));
+                                    setPaginaAtual(1);
+                                }}
+                                className="h-7 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2 text-xs font-semibold text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                            >
+                                {[15, 25, 50, 100].map((qtd) => (
+                                    <option key={qtd} value={qtd}>{qtd}</option>
+                                ))}
+                            </select>
+                        </div>
+
+                        <div className="flex items-center gap-2">
+                            <span className="text-xs text-slate-500 dark:text-slate-400">
+                                Página <span className="font-semibold text-slate-800 dark:text-slate-200">{paginaSegura}</span> de <span className="font-semibold text-slate-800 dark:text-slate-200">{totalPaginas}</span>
+                            </span>
+                            <Button
+                                size="sm"
+                                variant="outline"
+                                Icon={ChevronLeft}
+                                disabled={paginaSegura <= 1}
+                                onClick={() => setPaginaAtual((p) => Math.max(1, p - 1))}
+                                nome="Anterior"
+                            />
+                            <Button
+                                size="sm"
+                                variant="outline"
+                                disabled={paginaSegura >= totalPaginas}
+                                onClick={() => setPaginaAtual((p) => Math.min(totalPaginas, p + 1))}
+                            >
+                                <span>Próxima</span>
+                                <ChevronRight className="w-3.5 h-3.5" />
+                            </Button>
+                        </div>
+                    </div>
+                )}
             </div>
         </div>
     );
