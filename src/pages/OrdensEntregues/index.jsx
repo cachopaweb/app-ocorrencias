@@ -69,7 +69,7 @@ function OrdensEntregues() {
     };
 
     return (
-        <div className="flex flex-col h-full gap-6 w-full max-w-7xl mx-auto p-4 sm:p-6 transition-colors">
+        <div className="flex flex-col min-h-full gap-6 w-full max-w-7xl mx-auto p-4 sm:p-6 pb-12 transition-colors">
             {/* Modal Detalhe da Ordem */}
             <Modal activate={modalDetalheOrdemAtivo} setActivate={setModalDetalheOrdemAtivo} className="max-w-4xl w-full">
                 {modalDetalheOrdemAtivo && <OrdemDetalhe ordem={ordemSelecionada} />}
@@ -120,7 +120,7 @@ function OrdensEntregues() {
             </div>
 
             {/* Tabela de Dados */}
-            <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+            <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden shrink-0">
                 <div className="overflow-x-auto">
                     <table className="w-full text-left border-collapse">
                         <thead className="bg-slate-50 dark:bg-slate-800/60 text-xs font-semibold uppercase text-slate-600 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800">
